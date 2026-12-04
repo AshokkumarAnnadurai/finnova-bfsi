@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(roles) {
+      return isSignedIn() && userDoc().role in roles;
+    }
+
+    function isAdmin() {
+      return hasRole(['Super Admin', 'Bank Administrator']);
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin() || hasRole(['Management / Auditor']));
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /roles/{roleId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['Super Admin']);
+    }
+
+    match /customers/{customerId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['Super Admin', 'Bank Administrator', 'Relationship Manager', 'Loan Officer', 'Insurance Officer', 'Compliance Officer']);
+      allow delete: if isAdmin();
+    }
+
+    match /accounts/{accountId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['Super Admin', 'Bank Administrator', 'Relationship Manager']);
+      allow delete: if isAdmin();
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isSignedIn();
+      allow create: if hasRole(['Super Admin', 'Bank Administrator', 'Relationship Manager', 'Loan Officer']);
+      allow update: if hasRole(['Super Admin', 'Bank Administrator', 'Compliance Officer']);
+      allow delete: if false; // Immutable financial audit trail
+    }
+
+    match /loanApplications/{loanId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['Super Admin', 'Bank Administrator', 'Relationship Manager', 'Loan Officer']);
+      allow delete: if isAdmin();
+    }
+
+    match /loanRepayments/{repaymentId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['Super Admin', 'Bank Administrator', 'Loan Officer']);
+      allow delete: if false;
+    }
+
+    match /insurancePolicies/{policyId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['Super Admin', 'Bank Administrator', 'Relationship Manager', 'Insurance Officer']);
+      allow delete: if isAdmin();
+    }
+
+    match /insuranceClaims/{claimId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['Super Admin', 'Bank Administrator', 'Insurance Officer']);
+      allow delete: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['Super Admin', 'Bank Administrator', 'Relationship Manager']);
+      allow delete: if false;
+    }
+
+    match /complianceCases/{caseId} {
+      allow read: if hasRole(['Super Admin', 'Bank Administrator', 'Compliance Officer', 'Management / Auditor']);
+      allow create, update: if hasRole(['Super Admin', 'Bank Administrator', 'Compliance Officer']);
+      allow delete: if hasRole(['Super Admin']);
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if hasRole(['Super Admin', 'Bank Administrator', 'Compliance Officer', 'Management / Auditor']);
+      allow create: if isSignedIn();
+      allow update, delete: if false; // Append-only audit logs
+    }
+  }
+}

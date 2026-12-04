@@ -1,0 +1,15 @@
+{
+  "name": "finnova-bfsi-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FinNova Enterprise AI-Powered BFSI Platform (Stakeholder Demo & Prototype)",
+  "scripts": {
+    "dev": "concurrently -n SERVER,CLIENT -c blue,teal \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "seed": "npm --prefix server run seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
